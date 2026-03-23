@@ -18,6 +18,9 @@ node_modules/
 .wwebjs_auth/
 .wwebjs_cache/
 
+# Backfill deduplication
+.processed_ids.json
+
 # Debug logs
 npm-debug.log*
 yarn-debug.log*

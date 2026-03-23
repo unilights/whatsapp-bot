@@ -1,0 +1,28 @@
+# WhatsApp Attendance Bot - Docker Compose
+# Before running:
+#   1. cp .env.example .env and add your values (SHEET_ID, TARGET_GROUP_NAME, etc.)
+#   2. Place your Google Service Account JSON as service-account.json
+#      (or change the volume below and GOOGLE_APPLICATION_CREDENTIALS in .env)
+
+services:
+  whatsapp-bot:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    # Remove Chromium profile lock files before starting to prevent "profile in use" crash on restart
+    command: >
+      sh -c "find /app/.wwebjs_auth -name 'SingletonLock' -delete 2>/dev/null || true;
+             find /app/.wwebjs_auth -name 'SingletonCookie' -delete 2>/dev/null || true;
+             find /app/.wwebjs_auth -name 'SingletonSocket' -delete 2>/dev/null || true;
+             node src/index.js"
+    volumes:
+      # Persist WhatsApp session across restarts (required!)
+      - wauth:/app/.wwebjs_auth
+      # Mount credentials - rename/copy your JSON to service-account.json or adjust both paths
+      - ./service-account.json:/app/service-account.json:ro
+    restart: unless-stopped
+
+volumes:
+  wauth:

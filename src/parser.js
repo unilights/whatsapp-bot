@@ -1,63 +1,48 @@
 /**
- * Parses attendance messages.
- * Expected structure from HR requirements:
- * Types: "Late", "Leaving early", "Going out"
- * Examples:
- * "Late today 10:15"
- * "Leaving early at 5"
- * "Going out for work"
+ * Parses attendance messages using configurable keyword matching.
+ * Supports: Late, Reaching, Absent, WFH, Site Visit, Client Meeting, Going Out, Leaving Early.
  */
 
-const parseMessage = (text) => {
-    const lowerText = text.toLowerCase();
-    
-    let type = "Unknown";
-    let typeKeyword = "";
+const { TYPE_KEYWORDS } = require('./parser-config');
 
-    // 1. Determine Type
-    if (lowerText.includes("late")) {
-        type = "Late";
-        typeKeyword = "late";
-    } else if (lowerText.includes("leave") || lowerText.includes("leaving") || lowerText.includes("early")) {
-        type = "Leaving Early";
-        typeKeyword = "leav";
-    } else if (lowerText.includes("out") || lowerText.includes("going")) {
-        type = "Going Out";
-        typeKeyword = "out";
+function parseMessage(text) {
+    if (!text || typeof text !== 'string') return null;
+
+    const lowerText = text.toLowerCase().trim();
+    const trimmed = text.trim();
+
+    if (lowerText.length < 2) return null;
+
+    // 1. Determine type from keyword matching (first match wins)
+    let type = null;
+    for (const { type: matchedType, keywords } of TYPE_KEYWORDS) {
+        if (keywords.some((kw) => lowerText.includes(kw))) {
+            type = matchedType;
+            break;
+        }
     }
 
-    if (type === "Unknown") {
-        return null; // Ignore messages that don't match attendance criteria
-    }
+    if (!type) return null;
 
-    // 2. Extract Time
-    // Match common time formats like 10:15, 10.15, 5, 5pm, 08:30 am
-    // Regex explanation:
-    // \b(?:1[0-2]|0?[1-9])[:.][0-5][0-9]\s*(?:am|pm)?\b   -> 10:15 am
-    // \b(?:1[0-2]|0?[1-9])\s*(?:am|pm)\b                -> 5 pm, 5pm
-    // \b(?:2[0-3]|[01]?[0-9])[:.][0-5][0-9]\b           -> 22:15, 10:15
-    // (?<=\bat\s+|^|after\s+)(?:1[0-2]|0?[1-9])\b       -> generic numbers following "at" like "at 5"
+    // 2. Extract time
     let time = null;
-    const timeMatch = text.match(/\b((?:[01]?[0-9]|2[0-3])[:.][0-5][0-9](?:\s*(?:am|pm))?|(?:1[0-2]|0?[1-9])\s*(?:am|pm)|(?<=\bat\s+)(?:1[0-2]|0?[1-9]))\b/i);
-    
+    const timeMatch = trimmed.match(
+        /\b((?:[01]?[0-9]|2[0-3])[:.][0-5][0-9](?:\s*(?:am|pm))?|(?:1[0-2]|0?[1-9])\s*(?:am|pm)|(?<=\bat\s+)(?:1[0-2]|0?[1-9]))\b/i
+    );
     if (timeMatch && timeMatch[1]) {
         time = timeMatch[1].trim();
     } else {
-        // Fallback: look for "by X mins"
         const minMatch = lowerText.match(/\bby\s+(\d+)\s*min/);
         if (minMatch && minMatch[1]) {
             time = `${minMatch[1]} mins`;
         }
     }
 
-    // 3. Keep full text as Notes
-    const notes = text.trim();
-
     return {
         type,
         time,
-        notes
+        notes: trimmed,
     };
-};
+}
 
 module.exports = { parseMessage };
